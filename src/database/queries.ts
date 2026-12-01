@@ -50,20 +50,14 @@ export const makeQueries = (databaseUrl: string): Queries => {
       return rows[0];
     },
 
-
     getAllEvents: async () => {
-      const { rows } = await pool.query<EventRecord>(
-        `SELECT * FROM events ORDER BY date ASC`
-      );
+      const { rows } = await pool.query<EventRecord>(`SELECT * FROM events ORDER BY date ASC`);
 
       return rows;
     },
 
     getEventById: async (id) => {
-      const { rows } = await pool.query<EventRecord>(
-        `SELECT * FROM events WHERE id = $1`,
-        [id]
-      );
+      const { rows } = await pool.query<EventRecord>(`SELECT * FROM events WHERE id = $1`, [id]);
 
       return rows[0] ?? null;
     },
@@ -75,13 +69,7 @@ export const makeQueries = (databaseUrl: string): Queries => {
     VALUES ($1, $2, $3, $4, $5)
     RETURNING *
     `,
-        [
-          event.title,
-          event.description,
-          event.date,
-          event.location,
-          event.capacity,
-        ]
+        [event.title, event.description, event.date, event.location, event.capacity],
       );
 
       return rows[0];
@@ -99,27 +87,16 @@ export const makeQueries = (databaseUrl: string): Queries => {
     WHERE id = $6
     RETURNING *
     `,
-        [
-          event.title,
-          event.description,
-          event.date,
-          event.location,
-          event.capacity,
-          id,
-        ]
+        [event.title, event.description, event.date, event.location, event.capacity, id],
       );
 
       return rows[0] ?? null;
     },
 
     deleteEvent: async (id) => {
-      const result = await pool.query(
-        `DELETE FROM events WHERE id = $1`,
-        [id]
-      );
+      const result = await pool.query(`DELETE FROM events WHERE id = $1`, [id]);
 
       return (result.rowCount ?? 0) > 0;
     },
-
   };
 };

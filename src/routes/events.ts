@@ -12,6 +12,5 @@ export const makeEventsRoutes = (ctx: AppContext): Router => {
   router.put('/:id', controller.updateEvent);
   router.delete('/:id', controller.deleteEvent);
 
-
   return router;
 };

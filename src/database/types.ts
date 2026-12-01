@@ -6,7 +6,6 @@ export const Person = z.object({
 });
 export type Person = z.infer<typeof Person>;
 
-
 export const Event = z.object({
   title: z.string().trim().min(1).max(255),
   description: z.string().trim().min(1),
@@ -26,4 +25,3 @@ export interface EventRecord {
   capacity: number;
   created_at: Date;
 }
-

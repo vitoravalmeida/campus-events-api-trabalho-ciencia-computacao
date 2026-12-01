@@ -18,7 +18,7 @@ export function makeApp(ctx: AppContext): Express {
   app.use('/health', makeHealthRoutes(ctx));
   app.use('/people', makePeopleRoutes(ctx));
   app.use('/events', makeEventsRoutes(ctx));
-  
+
   app.use(ctx.middleware.routeNotFound);
   app.use(ctx.middleware.errorHandler);
 
