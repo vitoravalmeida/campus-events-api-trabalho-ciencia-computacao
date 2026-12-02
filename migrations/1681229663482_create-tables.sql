@@ -8,3 +8,6 @@ CREATE TABLE people (
 
 -- Down Migration
 DROP TABLE people;
+
+
+
