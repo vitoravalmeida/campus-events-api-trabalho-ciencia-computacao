@@ -25,3 +25,18 @@ export interface EventRecord {
   capacity: number;
   created_at: Date;
 }
+
+export const Registration = z.object({
+  participant_name: z.string().trim().min(1).max(255),
+  participant_email: z.email().trim().toLowerCase().max(255),
+});
+
+export type Registration = z.infer<typeof Registration>;
+
+export interface RegistrationRecord {
+  id: number;
+  event_id: number;
+  participant_name: string;
+  participant_email: string;
+  created_at: Date;
+}
