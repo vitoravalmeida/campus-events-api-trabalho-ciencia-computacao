@@ -1,256 +1,393 @@
-# Campus Events API
+Campus Events API
+API REST para gerenciamento de eventos acadêmicos e inscrições de participantes, desenvolvida com Node.js, Express, TypeScript e PostgreSQL.
 
-> API para gerenciamento de eventos do campus e inscrições de participantes, construída com Node.js, Express, TypeScript e PostgreSQL.
 
-[![CI](https://github.com/vitoravalmeida/campus-events-api-trabalho-ciencia-computacao/actions/workflows/ci.yml/badge.svg)](https://github.com/vitoravalmeida/campus-events-api-trabalho-ciencia-computacao/actions/workflows/ci.yml)
+Repositório: https://github.com/vitoravalmeida/campus-events-api-trabalho-ciencia-computacao
+Ambiente publicado: https://campus-events-api-trabalho-ciencia-computacao-production.up.railway.app
+Health check: https://campus-events-api-trabalho-ciencia-computacao-production.up.railway.app/health
+1. Objetivo e contexto
+O Campus Events API é um projeto integrador voltado ao gerenciamento de eventos em um campus educacional, como palestras, workshops e feiras. A API permite cadastrar e consultar eventos, alterar suas informações, excluir eventos e controlar inscrições de participantes.
 
-## Sobre o projeto
+O sistema foi desenvolvido a partir de um template de API Node.js/Express, posteriormente adaptado ao domínio de eventos. Além das funcionalidades de negócio, o trabalho contempla persistência em banco relacional, testes automatizados, integração contínua, Docker, GitHub e publicação em nuvem.
+2. Funcionalidades implementadas
+Eventos
+- Cadastrar eventos com título, descrição, data e horário, local e capacidade.
+- Listar os eventos cadastrados.
+- Consultar um evento pelo identificador.
+- Atualizar os dados de um evento.
+- Excluir um evento.
+Inscrições
+- Inscrever participantes em um evento, informando nome e e-mail.
+- Listar os participantes inscritos em um evento.
+- Cancelar uma inscrição.
+- Impedir inscrição em eventos inexistentes.
+- Impedir inscrições além da capacidade máxima.
+- Impedir inscrições duplicadas para o mesmo e-mail e evento.
+- Excluir inscrições vinculadas quando um evento é removido.
+A capacidade é conferida durante uma transação SQL com bloqueio da linha do evento (SELECT ... FOR UPDATE), reduzindo o risco de exceder as vagas em inscrições simultâneas. A duplicidade também é protegida por uma restrição UNIQUE no PostgreSQL.
 
-O **Campus Events API** é o backend responsável por gerenciar **eventos do campus** (palestras, workshops, feiras, etc.) e as **inscrições** de participantes nesses eventos. O projeto foi construído a partir de um template genérico de Node.js + Express, e este README documenta o setup, a estrutura de pastas e as convenções aplicadas ao domínio real do projeto.
+As rotas /people permanecem no projeto como exemplos herdados do template e não integram o domínio principal.
+3. Tecnologias utilizadas
+Tecnologia	Aplicação
+Node.js	Ambiente de execução da API
+Express	Servidor HTTP e definição de rotas
+TypeScript	Linguagem de implementação
+PostgreSQL 17	Persistência relacional de dados
+pg	Consultas SQL e pool de conexões
+Zod	Validação dos dados de entrada e da configuração
+node-pg-migrate	Versionamento e execução de migrations
+Vitest	Execução de testes automatizados
+Supertest	Testes de integração dos endpoints HTTP
+ESLint e Prettier	Qualidade e padronização do código
+Pino e pino-http	Registro de logs e requisições
+Docker e Docker Compose	Ambientes locais de desenvolvimento e teste
+GitHub Actions	Pipeline de integração contínua
+GitHub	Versionamento, Issues, branches e Pull Requests
+Railway	Hospedagem da API e PostgreSQL em produção
 
-> ⚠️ **Nota para quem está migrando o código do template:** as rotas de exemplo `/people` (herdadas do template original) ainda estão presentes no código apenas como referência de implementação (controller, rotas, queries, migration). Elas devem ser substituídas/complementadas pelas entidades reais do domínio, como `events` (eventos) e `registrations` (inscrições), seguindo o mesmo padrão de arquitetura descrito abaixo.
 
-## Índice
+O projeto usa Node.js 22 no Dockerfile e executa verificações de CI com Node.js 20 e 22.
+4. Arquitetura e componentes
+A API segue uma separação simples de responsabilidades:
+Cliente HTTP (Postman, navegador ou outro consumidor)
+                       |
+                       v
+                 src/routes/
+            Endpoints e métodos HTTP
+                       |
+                       v
+              src/controllers/
+      Validação Zod e respostas HTTP
+                       |
+                       v
+            src/database/queries.ts
+           Regras e consultas SQL
+                       |
+                       v
+                    PostgreSQL
+Estrutura principal:
+.
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml
+│   │   └── lint.yml
+│   └── dependabot.yml
+├── migrations/
+│   ├── 1681229663482_create-tables.sql
+│   ├── 1796168000000_create-events.sql
+│   └── 1796170000000_create-registrations.sql
+├── src/
+│   ├── controllers/
+│   │   ├── events.ts
+│   │   └── registrations.ts
+│   ├── database/
+│   │   ├── migrate.ts
+│   │   ├── pool.ts
+│   │   ├── queries.ts
+│   │   └── types.ts
+│   ├── errors/
+│   ├── middleware/
+│   ├── routes/
+│   │   ├── events.ts
+│   │   ├── registrations.ts
+│   │   └── events-registrations.test.ts
+│   ├── app.ts
+│   ├── config.ts
+│   └── index.ts
+├── docker-compose.yml
+├── Dockerfile
+├── package.json
+└── README.md
+Também existem arquivos do template para as rotas /people e /health, bem como testes adicionais em src/routes/ e src/database/.
 
-- [Requisitos](#requisitos)
-- [Como começar (passo a passo)](#como-começar-passo-a-passo)
-- [Scripts disponíveis](#scripts-disponíveis)
-- [Variáveis de ambiente](#variáveis-de-ambiente)
-- [Rotas principais](#rotas-principais)
-- [Estrutura do projeto](#estrutura-do-projeto)
-- [Tratamento de erros](#tratamento-de-erros)
-- [Testes](#testes)
-- [Integração contínua (CI)](#integração-contínua-ci)
-- [Convenções de branch e commits](#convenções-de-branch-e-commits)
-- [Como contribuir](#como-contribuir)
-
-## Requisitos
-
-- [Node.js](https://nodejs.org/) v22 ou superior (versão utilizada em CI/Docker, conforme `.nvmrc`)
-- [Docker](https://www.docker.com/) e Docker Compose (para subir o banco de dados PostgreSQL local)
-
-## Como começar (passo a passo)
-
-Siga os passos abaixo do zero para rodar o projeto localmente. Este fluxo foi testado e não deve gerar erros:
-
-1. **Clone o repositório:**
-
-   ```bash
+Responsabilidades:
+- src/app.ts: cria a aplicação Express e registra as rotas e os middlewares.
+- src/routes/: associa os caminhos HTTP aos controllers.
+- src/controllers/: valida parâmetros e corpo das requisições e produz respostas HTTP.
+- src/database/types.ts: contém schemas de entrada e tipos dos registros.
+- src/database/queries.ts: executa o acesso ao banco e as transações, incluindo regras de inscrições.
+- src/database/migrate.ts: aplica e reverte migrations.
+- src/middleware/: gerencia logs, erros e rotas inexistentes.
+- src/config.ts: carrega e valida as variáveis de ambiente.
+O projeto não utiliza ORM; o acesso ao PostgreSQL é realizado com SQL parametrizado por meio do pacote pg.
+5. Requisitos para execução local
+- Node.js 22 recomendado.
+- npm.
+- Docker e Docker Compose.
+- Git para clonar o repositório.
+6. Configuração e execução local
+1. Clone o repositório:
    git clone https://github.com/vitoravalmeida/campus-events-api-trabalho-ciencia-computacao.git
    cd campus-events-api-trabalho-ciencia-computacao
-   ```
-
-2. **Copie o arquivo de variáveis de ambiente:**
-
-   ```bash
+2. Crie o arquivo .env com base no exemplo. No PowerShell do Windows:
+   Copy-Item .env.example .env
+   Em sistemas Unix:
    cp .env.example .env
-   ```
-
-   Os valores padrão do `.env.example` já são compatíveis com as credenciais definidas no `docker-compose.yml`. Se você alterar as credenciais em um dos arquivos, lembre-se de atualizar o outro também, senão a aplicação não conseguirá se conectar ao banco.
-
-3. **Instale as dependências:**
-
-   ```bash
-   npm install
-   ```
-
-4. **Suba o banco de dados PostgreSQL com Docker Compose:**
-
-   ```bash
+3. Instale as dependências:
+   npm ci
+4. Inicie os bancos locais:
    npm run db:up
-   ```
-
-   Esse comando sobe dois bancos: um para desenvolvimento (`api_dev`, porta `4329`) e outro para testes (`api_test`, porta `4328`).
-
-5. **Inicie o servidor de desenvolvimento:**
-
-   ```bash
+5. Inicie a API:
    npm run dev
-   ```
+6. Teste o funcionamento:
+   http://localhost:3001/health
+   http://localhost:3001/health/deep
+   http://localhost:3001/events
+O arquivo src/index.ts aplica as migrations pendentes ao iniciar a API. Em um ambiente recém-criado, são criadas as tabelas people, events e registrations.
 
-   As migrations do banco são aplicadas automaticamente ao iniciar a aplicação (`src/database/migrate.ts`). Se tudo der certo, o log deve mostrar `Server is up on port 3001` (ou a porta definida em `PORT` no `.env`).
+Para parar os serviços locais:
+npm run db:down
+Scripts npm
+Comando	Descrição
+npm run dev	Inicia o servidor com recarregamento para desenvolvimento
+npm run build	Compila TypeScript para dist/
+npm start	Executa a aplicação compilada
+npm run lint	Verifica padrões de código, sem permitir avisos
+npm run lint:fix	Aplica correções automáticas de lint
+npm test -- --run	Executa a suíte de testes uma vez
+npm run db:up	Inicia os bancos locais em containers
+npm run db:down	Encerra os containers do Compose
 
-6. **(Opcional) Pare os containers do banco quando não precisar mais deles:**
 
-   ```bash
-   npm run db:down
-   ```
-
-## Scripts disponíveis
-
-| Script             | Descrição                                                    |
-| ------------------ | ------------------------------------------------------------ |
-| `npm start`        | Inicia o servidor em modo produção (a partir de `dist/`)     |
-| `npm run dev`      | Inicia o servidor em modo desenvolvimento com hot reload     |
-| `npm run build`    | Compila o projeto TypeScript para JavaScript (`tsc`)         |
-| `npm run lint`     | Roda o ESLint para encontrar problemas de estilo/qualidade   |
-| `npm run lint:fix` | Corrige automaticamente os problemas encontrados pelo ESLint |
-| `npm test`         | Roda a suíte de testes com Vitest                            |
-| `npm run db:up`    | Sobe os containers de banco de dados (dev e test) via Docker |
-| `npm run db:down`  | Para e remove os containers de banco de dados                |
-
-## Variáveis de ambiente
-
-Definidas em `.env` (veja `.env.example`) e validadas em `src/config.ts` com Zod:
-
-```
-# desenvolvimento
+Para testar o modo compilado localmente, use npm run build seguido de npm start.
+7. Variáveis de ambiente
+O arquivo .env.example define os valores usados no desenvolvimento local:
 PORT="3001"
 DATABASE_URL="postgres://api:password@localhost:4329/api_dev"
 
-# testes
 TEST_PORT="3002"
 TEST_DATABASE_URL="postgres://api:password@localhost:4328/api_test"
-```
+Variável	Finalidade
+PORT	Porta HTTP utilizada pela aplicação
+DATABASE_URL	String de conexão com o banco da API
+TEST_PORT	Porta definida para o contexto de testes
+TEST_DATABASE_URL	String de conexão com o banco exclusivo de testes
+NODE_ENV	Identifica o ambiente de execução, por exemplo production
 
-- `PORT` / `DATABASE_URL`: usados pela aplicação em modo normal (`npm run dev` / `npm start`).
-- `TEST_PORT` / `TEST_DATABASE_URL`: usados pela suíte de testes, apontando para o banco de testes isolado.
 
-## Rotas principais
+PORT e DATABASE_URL são validadas na inicialização com Zod. A aplicação não inicia se sua configuração obrigatória for inválida.
 
-```
-GET  /health         # health check básico (status da API)
-GET  /health/deep    # health check completo (status da API + conexão com o banco)
+As credenciais do .env.example são destinadas exclusivamente ao desenvolvimento local. Não versione o arquivo .env com segredos reais.
+8. Banco de dados e migrations
+O docker-compose.yml configura duas instâncias de PostgreSQL 17:
+Serviço	Banco	Porta local
+postgres-dev	api_dev	4329
+postgres-test	api_test	4328
 
-GET  /people         # [exemplo do template] lista registros de "people"
-POST /people         # [exemplo do template] cria um registro de "people"
-```
 
-As rotas de `/people` servem hoje como **referência de implementação** (controller + rotas + queries + migration) para o padrão a ser seguido pelas novas rotas do domínio de eventos, por exemplo:
+A API usa migrations SQL versionadas na pasta migrations/.
+Tabelas principais
+events
+Coluna	Finalidade
+id	Identificador do evento
+title	Título
+description	Descrição
+date	Data e horário
+location	Local
+capacity	Limite de participantes
+created_at	Data de cadastro
 
-```
-GET  /events              # lista os eventos do campus
-POST /events               # cria um novo evento
-GET  /events/:id           # detalha um evento específico
-POST /events/:id/registrations   # inscreve um participante em um evento
-GET  /events/:id/registrations   # lista as inscrições de um evento
-```
 
-> As rotas de eventos/inscrições acima ainda estão em desenvolvimento. Ao implementá-las, siga a mesma organização usada em `people`: uma migration em `migrations/`, tipos e queries em `src/database`, um controller em `src/controllers` e as rotas em `src/routes`, registradas em `src/app.ts`.
+registrations
+Coluna	Finalidade
+id	Identificador da inscrição
+event_id	Referência ao evento
+participant_name	Nome do participante
+participant_email	E-mail do participante
+created_at	Data da inscrição
 
-## Estrutura do projeto
 
-```
-.
-├── .github            # workflows de CI (testes, lint) e configuração do Dependabot
-├── migrations         # scripts de migration do banco de dados (ex.: criação da tabela de eventos)
-└── src
-    ├── controllers    # lógica de cada rota (ex.: controllers/events.ts, controllers/registrations.ts)
-    ├── database       # conexão com o banco, queries SQL e tipos (ex.: Event, Registration)
-    ├── errors         # classe de erro customizada (HttpError) para respostas consistentes
-    ├── middleware     # middlewares (logger, tratamento de erros, rota não encontrada)
-    └── routes         # definição das rotas e seus testes de integração
-```
+registrations.event_id referencia events.id. A tabela também define unicidade para o par (event_id, participant_email) e exclusão em cascata com o evento.
 
-Aplicando ao domínio de eventos, o fluxo de uma requisição `POST /events` seria:
+A tabela people é mantida como parte do template original.
+9. Endpoints disponíveis
+Verificação de saúde
+Método	Endpoint	Descrição
+GET	/health	Verifica se a API está respondendo
+GET	/health/deep	Verifica a API e a conexão com o PostgreSQL
 
-1. `src/routes/events.ts` recebe a requisição e delega para o controller.
-2. `src/controllers/events.ts` valida o corpo da requisição (ex.: com um schema Zod `Event`) e chama as queries.
-3. `src/database/queries.ts` executa o `INSERT` na tabela `events` e retorna o registro criado.
-4. Em caso de erro (dado inválido, evento não encontrado etc.), lança-se um `HttpError`, tratado pelo middleware de erro (`src/middleware`).
 
-## Tratamento de erros
+Eventos
+Método	Endpoint	Descrição	Sucesso
+POST	/events	Cria um evento	201
+GET	/events	Lista eventos	200
+GET	/events/:id	Consulta evento por ID	200
+PUT	/events/:id	Atualiza um evento	200
+DELETE	/events/:id	Remove um evento	204
 
-Para manter respostas de erro consistentes, use a classe `HttpError` (`src/errors/index.ts`) ao lançar erros esperados, por exemplo:
 
-```ts
-throw new HttpError(404, 'Evento não encontrado');
-```
-
-O middleware de erro (`src/middleware/index.ts`) já trata:
-
-- Erros `HttpError` lançados explicitamente (status e mensagem definidos por quem lançou o erro).
-- Erros de validação `ZodError` (respondidos automaticamente com status `400`).
-- Qualquer outro erro não tratado (respondido com status `500`).
-
-Formato padrão de resposta de erro:
-
-```json
+Exemplo de corpo para POST /events e PUT /events/:id:
 {
-  "status": 404,
-  "message": "Evento não encontrado",
+  "title": "Workshop de Inteligência Artificial",
+  "description": "Introdução à inteligência artificial",
+  "date": "2026-12-15T14:00:00-03:00",
+  "location": "Auditório do campus",
+  "capacity": 50
+}
+Os endpoints retornam os registros do banco. A criação inclui o identificador gerado e a data de cadastro.
+Inscrições
+Método	Endpoint	Descrição	Sucesso
+POST	/events/:id/registrations	Inscreve participante em evento	201
+GET	/events/:id/registrations	Lista inscrições do evento	200
+DELETE	/registrations/:id	Cancela uma inscrição	204
+
+
+Exemplo de corpo para POST /events/:id/registrations:
+{
+  "participant_name": "João Silva",
+  "participant_email": "joao@email.com"
+}
+O e-mail é validado e normalizado em letras minúsculas pelo schema Zod.
+Rotas herdadas do template
+Método	Endpoint	Descrição
+GET	/people	Lista registros de exemplo
+POST	/people	Cria registro de exemplo
+
+
+Respostas de erro
+Código	Exemplo de situação
+400	Dados inválidos, incluindo e-mail malformado ou capacidade negativa
+404	Evento, inscrição ou rota inexistente
+409	Inscrição duplicada ou evento sem vagas
+500	Falha interna não tratada
+503	Falha na verificação de saúde do banco
+
+
+Exemplo de erro de inscrição duplicada:
+{
+  "status": 409,
+  "message": "Participant already registered",
   "name": "HttpError"
 }
-```
+As mensagens HTTP geradas pelo código estão em inglês.
+10. Testes e validação
+Os testes automatizados utilizam Vitest e Supertest, com um PostgreSQL separado do ambiente de desenvolvimento.
 
-## Testes
+A suíte cobre:
+- Health checks e exemplos do template.
+- Operações de acesso ao banco.
+- Criação, consulta, listagem, atualização e exclusão de eventos.
+- Rejeição de eventos inválidos e inexistentes.
+- Cadastro, listagem e cancelamento de inscrições.
+- Rejeição de e-mail inválido.
+- Prevenção de inscrições duplicadas.
+- Controle de capacidade e rejeição de inscrições em eventos lotados.
+- Tentativa de inscrição em evento inexistente.
+Como executar
+Com os containers disponíveis:
+npm run db:up
+npm test -- --run
+Na validação local da entrega foram aprovados 27 testes distribuídos em 4 arquivos de teste.
 
-Os testes usam [Vitest](https://vitest.dev/) e [Supertest](https://github.com/ladjs/supertest), cobrindo rotas (`src/routes/*.test.ts`) e queries (`src/database/*.test.ts`).
+Os testes aplicam as migrations necessárias e limpam os dados de teste entre cenários. O vitest.config.mts limita a execução paralela dos arquivos para evitar conflitos no uso compartilhado do banco de testes.
 
-Para rodar os testes localmente (com o banco de testes já disponível via `npm run db:up`):
+Também podem ser executadas:
+npm run lint
+npm run build
+npm audit --audit-level=high
+Nota: o total de testes aprovados não representa, por si só, uma porcentagem de cobertura de código. A medição formal de cobertura pode ser acrescentada como evolução futura.
+11. Pipeline de integração contínua
+A integração contínua utiliza os workflows em .github/workflows/:
 
-```bash
-npm test
-```
+ci.yml
+- Executa em push para a branch main, em Pull Requests e por disparo manual ou reutilização do workflow.
+- Configura Node.js 20 e 22.
+- Instala dependências com npm ci.
+- Executa auditoria de segurança com npm audit --audit-level=high.
+- Compila a aplicação com npm run build.
+- Executa testes com PostgreSQL 17 em um serviço de container do GitHub Actions.
+lint.yml
+- Executa em push para main e em Pull Requests, além de permitir execução manual ou reutilização.
+- Configura Node.js 22.
+- Instala as dependências com npm ci.
+- Executa npm run lint.
+Os workflows utilizam Actions reutilizáveis referenciadas por uses:, incluindo actions/checkout@v4 e actions/setup-node@v4. O Dependabot está configurado no repositório para auxiliar na manutenção das dependências.
 
-Ao adicionar novas entidades do domínio (eventos, inscrições), crie os testes correspondentes seguindo o padrão já existente em `people.test.ts` e `health.test.ts`.
+As etapas de build, testes, auditoria e lint contribuem para identificar problemas antes da integração de alterações na branch principal.
+12. Publicação no Railway
+A aplicação está publicada no Railway, com dois serviços no mesmo projeto:
+1. Serviço da API Express, vinculado ao repositório GitHub e à branch main.
+2. Serviço PostgreSQL para persistência em produção.
+URL pública:
 
-## Integração contínua (CI)
+https://campus-events-api-trabalho-ciencia-computacao-production.up.railway.app
+Endpoints para validar o ambiente publicado
+- Health check
+- Health check com banco
+- Listagem de eventos
+Os três endpoints foram verificados após a implantação. Uma lista de eventos vazia ([]) é uma resposta válida quando o banco de produção ainda não contém eventos.
+Configuração de produção
+O Railway utiliza variáveis de ambiente no serviço da API:
+DATABASE_URL = referência à DATABASE_URL do serviço PostgreSQL
+NODE_ENV     = production
+PORT         = porta configurada pelo ambiente de execução
+O valor real de DATABASE_URL contém credenciais e não deve ser exposto no README nem nos commits.
 
-O projeto conta com workflows do GitHub Actions em `.github/workflows`:
+O repositório contém um Dockerfile multi-stage que realiza o build do TypeScript e executa o código compilado com npm start. Na inicialização, src/index.ts aplica migrations pendentes antes de disponibilizar o servidor.
 
-- `ci.yml`: roda os testes e o build do projeto a cada push/PR na branch principal.
-- `lint.yml`: roda o ESLint para garantir a qualidade e o padrão do código.
+Para verificar uma publicação, consulte os logs de implantação no Railway e execute os endpoints de health check. Um deployment concluído sem erros e um /health/deep saudável indicam que a aplicação está respondendo e consegue acessar o banco.
+13. Organização do desenvolvimento colaborativo
+O trabalho utilizou recursos do GitHub para organizar e registrar sua evolução:
+- Issues: descrição de funcionalidades, melhorias e critérios de aceite.
+- Branches: isolamento de alterações para cada atividade.
+- Commits: registro incremental das mudanças.
+- Pull Requests: revisão e integração na main.
+- Code Review e verificações de CI: avaliação das alterações antes de sua integração.
+Algumas entregas relevantes:
+Issue	Entrega
+#4	Documentação inicial do repositório
+#5	CRUD de eventos
+#6	Inscrições de participantes
+#1	Testes de integração de eventos e inscrições
 
-Além disso, `.github/dependabot.yml` mantém as dependências npm atualizadas automaticamente.
 
-## Convenções de branch e commits
-
-### Branches
-
-Use o padrão `<tipo>/<descrição-curta>`, em minúsculas e separado por hífens. Exemplos:
-
-```
+As melhorias de auditoria e validação de ambiente também foram trabalhadas em Pull Requests. O histórico do repositório permite consultar alterações, revisões e eventuais reversões.
+Padrões de branches e commits
+Branches seguem nomes descritivos, como:
 feat/events-crud
-feat/registrations-endpoint
-fix/health-check-timeout
-docs/readme-guide
-```
-
-Tipos mais comuns: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
-
-### Commits (Conventional Commits)
-
-Siga o padrão [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-<tipo>(<escopo opcional>): <descrição curta no imperativo>
-```
-
-Exemplos:
-
-```
-feat(events): adiciona endpoint de criação de evento
-fix(registrations): corrige validação de inscrição duplicada
-docs(readme): atualiza guia de setup para o domínio de eventos
-test(events): adiciona testes de integração para GET /events
-chore(deps): atualiza dependências via Dependabot
-```
-
-Tipos principais:
-
-| Tipo       | Quando usar                                                         |
-| ---------- | ------------------------------------------------------------------- |
-| `feat`     | Nova funcionalidade                                                 |
-| `fix`      | Correção de bug                                                     |
-| `docs`     | Alterações apenas em documentação                                   |
-| `refactor` | Alteração de código que não corrige bug nem adiciona funcionalidade |
-| `test`     | Adição ou ajuste de testes                                          |
-| `chore`    | Tarefas de manutenção (dependências, configs, etc.)                 |
-
-## Como contribuir
-
-1. Crie uma branch a partir da `main` seguindo a convenção acima.
-2. Faça commits pequenos e descritivos, seguindo o Conventional Commits.
-3. Rode `npm run lint` e `npm test` antes de abrir o Pull Request.
-4. Abra o Pull Request descrevendo o que foi feito e referenciando a issue relacionada.
+feat/event-registrations
+test/events-registrations-coverage
+docs/readme-final
+Os commits seguem a convenção Conventional Commits, por exemplo:
+feat(events): implementa CRUD de eventos
+feat(registrations): implementa inscricoes em eventos
+test: adiciona testes de eventos e inscricoes
+docs: atualiza documentacao final
+Para contribuir, crie uma branch, implemente a alteração, execute as verificações locais, envie os commits e abra um PR direcionado à main.
+14. Principais decisões técnicas
+- Express e TypeScript: manutenção de uma API REST simples, com tipagem e rotas organizadas por responsabilidade.
+- SQL com pg: acesso direto ao PostgreSQL, sem ORM, preservando o padrão do template.
+- Zod: centralização das validações de entrada e da configuração do ambiente.
+- Migrations SQL: estrutura do banco versionada junto ao código.
+- Transações no cadastro de inscrições: consistência na checagem de vagas, mesmo diante de requisições simultâneas.
+- Restrição UNIQUE: garantia de não duplicidade também no nível do banco.
+- Banco exclusivo de testes: isolamento dos dados usados pela suíte automatizada.
+- Docker e Railway: ambientes reproduzíveis localmente e publicação da API em nuvem.
+15. Dificuldades encontradas e soluções
+Dificuldade	Solução adotada
+Migration de eventos não reconhecida na ordem correta	Ajuste do identificador da migration para manter a ordem de execução
+Rotas inicialmente não reconhecidas pelo Express	Registro correto das rotas antes dos middlewares de erro
+Incompatibilidade entre tipo de entrada e retorno do PostgreSQL	Separação dos tipos Event e EventRecord
+Avisos do ESLint/Prettier bloqueando a pipeline	Correção de formatação e validação local antes do PR
+Dependências vulneráveis detectadas pelo npm audit	Atualização de dependências e nova execução do lint, build e testes
+Vitest executando arquivos compilados de dist/	Restrição dos testes aos arquivos src/**/*.test.ts
+Conflitos entre migrations executadas em paralelo	Execução sequencial dos arquivos de teste
+Configuração do banco no ambiente publicado	Uso de referência interna ao serviço PostgreSQL do Railway
+Necessidade de disponibilizar a API publicamente	Implantação da API e geração de um domínio no Railway
 
 
-### Dependency security audit
+Esses ajustes fazem parte da evolução técnica e do processo de diagnóstico de falhas durante o semestre.
+16. Limitações e possibilidades de evolução
+O projeto atende ao escopo central de eventos e inscrições, mas ainda apresenta limitações:
+- Não possui autenticação e autorização para restringir a criação, atualização e exclusão de eventos.
+- Não possui interface web própria; a API pode ser consumida por clientes HTTP.
+- Ainda mantém as rotas /people do template.
+- As regras de negócio e o acesso ao banco estão concentrados em queries.ts; a extração de uma camada de serviços pode melhorar a manutenção e os testes unitários.
+- A alteração da capacidade de um evento não impede, atualmente, que ela seja reduzida para menos do que o número de inscrições já existentes.
+- Não há paginação ou filtros de busca nos endpoints de listagem.
+- A cobertura percentual de testes ainda não foi documentada.
+Como evoluções futuras, destacam-se autenticação, interface web, paginação, controle de acesso, refatoração da camada de serviços e ampliação da suíte de testes.
+17. Considerações finais
+O desenvolvimento do Campus Events API permitiu aplicar conceitos de desenvolvimento backend, bancos de dados, validação de entradas, integração contínua, testes automatizados, Docker, deploy e colaboração via GitHub.
 
-The CI pipeline automatically checks for high and critical dependency vulnerabilities using:
-
-`npm audit --audit-level=high`
-
-The same command can be run locally before opening a pull request.
-
+A versão final reúne funcionalidades de gerenciamento de eventos e inscrições, regras de negócio essenciais, testes de integração e um ambiente publicado, possibilitando demonstrar tanto o funcionamento da aplicação quanto a evolução das práticas técnicas adotadas ao longo da disciplina.
